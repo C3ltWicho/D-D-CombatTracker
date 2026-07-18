@@ -29,15 +29,28 @@ export default function GmPage({
 
   // Join this encounter's room and adopt any state the server already has
   // for it (e.g. the GM refreshed mid-fight, or a player got here first).
+  // Also rejoin on every reconnect (dropped wifi, laptop sleep, the Fly
+  // machine cold-starting) — Socket.io reconnects the transport
+  // automatically, but room membership doesn't survive a reconnect unless
+  // we explicitly rejoin.
   useEffect(() => {
     const socket = getSocket();
-    socket.emit("encounter:join", encounterId);
+
+    function joinRoom() {
+      socket.emit("encounter:join", encounterId);
+    }
+    if (socket.connected) {
+      joinRoom();
+    }
+    socket.on("connect", joinRoom);
 
     function handleState(state: Encounter) {
       setEncounter(state);
     }
     socket.on("encounter:state", handleState);
+
     return () => {
+      socket.off("connect", joinRoom);
       socket.off("encounter:state", handleState);
     };
   }, [encounterId]);

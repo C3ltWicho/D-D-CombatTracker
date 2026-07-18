@@ -16,13 +16,26 @@ export default function PlayPage({
 
   useEffect(() => {
     const socket = getSocket();
-    socket.emit("encounter:join", encounterId);
+
+    // Join on mount, and rejoin on every reconnect (dropped wifi, phone
+    // locking, the Fly machine cold-starting after being idle) — Socket.io
+    // reconnects the transport automatically, but room membership doesn't
+    // survive a reconnect unless we explicitly rejoin.
+    function joinRoom() {
+      socket.emit("encounter:join", encounterId);
+    }
+    if (socket.connected) {
+      joinRoom();
+    }
+    socket.on("connect", joinRoom);
 
     function handleState(state: Encounter) {
       setEncounter(state);
     }
     socket.on("encounter:state", handleState);
+
     return () => {
+      socket.off("connect", joinRoom);
       socket.off("encounter:state", handleState);
     };
   }, [encounterId]);
